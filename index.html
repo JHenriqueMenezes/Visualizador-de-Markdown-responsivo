@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Leitor">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Leitor de Capítulos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&family=Literata:opsz,wght@7..72,400;7..72,600&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmo, literário — um livro aberto, nada disputa atenção com o texto
+   IDEA: página de romance chinês com o carimbo vermelho (印章) do leitor
+   PICTURE: a própria folha do capítulo; no celular ela ocupa a tela inteira
+   COLOUR: papel claro / sépia / noite, tinta escura, vermelho de carimbo como acento
+   TYPE: Noto Serif SC para o chinês, Literata para o português, Figtree na interface */
+:root{--bg:#f6f5f1;--paper:#fff;--ink:#1d1b18;--mute:#6f6a62;--line:#e4e0d8;--accent:#b8322a;--side:#efede7;--fs:20px;--bar:56px;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+[data-theme=sepia]{--bg:#e9dfc8;--paper:#f6ecd6;--ink:#3b2f22;--mute:#7c6a52;--line:#d9caab;--side:#e3d6b9}
+[data-theme=dark]{--bg:#111214;--paper:#1a1b1e;--ink:#e6e1d8;--mute:#9a958c;--line:#2e2f33;--accent:#e0574c;--side:#151619}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;top:0!important;position:static!important;padding-bottom:var(--sb)}
+button,.btn{font:500 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ghost{background:transparent;border-color:transparent}
+.icon{width:44px;padding:0;flex:none}
+.danger{color:var(--accent)}
+svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+input[type=file]{display:none}
+
+.bar{position:sticky;top:0;z-index:30;height:calc(var(--bar) + var(--st));padding:var(--st) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:6px;background:var(--bg);border-bottom:1px solid var(--line);transition:transform .25s}
+#progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--accent)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;margin-right:auto;overflow:hidden}
+#where{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seal{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;background:var(--accent);color:#fff;border-radius:7px;font:700 18px 'Noto Serif SC',serif}
+.seg{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--paper)}
+.seg button{border:0;min-height:36px;padding:0 11px;background:transparent;border-radius:9px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:calc(100vh - var(--bar))}
+aside{background:var(--side);border-right:1px solid var(--line);position:sticky;top:var(--bar);height:calc(100vh - var(--bar));overflow:auto;overscroll-behavior:contain}
+.side-head{display:flex;align-items:center;gap:6px;padding:12px 10px 8px 18px;font-weight:700;font-size:15px}
+.side-head span{margin-right:auto}
+.side-head em{font-style:normal;color:var(--mute);font-weight:500}
+.side-head .btn{min-height:36px;font-size:14px;padding:0 12px}
+#closeSide{display:none}
+#list{list-style:none;margin:0;padding:0 8px 28px}
+#list button{width:100%;justify-content:flex-start;text-align:left;white-space:normal;border:0;background:transparent;padding:9px 10px;font:15px/1.4 'Noto Serif SC',Literata,serif;border-radius:8px}
+#list button.on{background:var(--paper);box-shadow:inset 3px 0 0 var(--accent);font-weight:700}
+#list .none{padding:6px 10px;color:var(--mute);font-size:14px}
+
+main{padding:clamp(16px,4vw,48px) max(4vw,14px) 40px}
+article{font-size:var(--fs);max-width:36em;margin:0 auto;background:var(--paper);padding:clamp(22px,5vw,64px);border-radius:4px;box-shadow:0 1px 0 var(--line),0 24px 50px -34px rgba(0,0,0,.35)}
+#status{margin:0 0 1em;text-align:center;font:13px Figtree,sans-serif;color:var(--mute)}
+article h1{font:700 1.35em/1.35 Literata,'Noto Serif SC',serif;margin:0 0 1.5em;text-align:center;text-wrap:balance}
+article h1 span{display:block}
+#content p,#content h2{margin:0 0 .95em;text-indent:2em;line-height:1.9;font-family:Literata,'Noto Serif SC',Georgia,serif;overflow-wrap:anywhere}
+#content h2{font-size:1.1em;text-indent:0;margin-top:1.6em}
+.zh h1,.zh #content p,.zh #content h2,.src{font-family:'Noto Serif SC',serif!important}
+.bi #content .src{color:var(--mute);font-size:.8em;line-height:1.75;margin-bottom:.3em}
+.bi #content .tr{margin-bottom:1.4em}
+.bi h1 .src{font-size:.7em;color:var(--mute);margin-bottom:.3em}
+#content .sep{text-align:center;text-indent:0;color:var(--mute);letter-spacing:.2em}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2.6em;padding-top:1.2em;border-top:1px solid var(--line);font:15px Figtree,sans-serif}
+#pos{color:var(--mute);font-size:14px;flex:none}
+
+#empty{max-width:640px;margin:6vh auto;text-align:center;border:2px dashed var(--line);border-radius:18px;padding:clamp(28px,6vw,64px) clamp(20px,5vw,64px);background:var(--paper)}
+#empty .seal{width:64px;height:64px;font-size:36px;border-radius:14px}
+#empty h2{font:600 clamp(24px,6vw,30px)/1.2 Literata,serif;margin:20px 0 10px;text-wrap:balance}
+#empty p{color:var(--mute);max-width:44ch;margin:0 auto 22px}
+#empty small{display:block;margin-top:18px;color:var(--mute);font-size:13px}
+
+#scrim{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .25s}
+body.side-open #scrim,body.panel-open #scrim{opacity:1;pointer-events:auto}
+#panel{position:fixed;z-index:40;top:calc(var(--bar) + var(--st) + 8px);right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - var(--bar) - 30px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 24px 60px -20px rgba(0,0,0,.45);display:none}
+body.panel-open #panel{display:block}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.row b{font-size:15px}
+.stepper{display:flex;align-items:center;gap:6px}
+#sizeVal{min-width:3.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.swatches{display:flex;gap:8px}
+.swatches button{width:44px;padding:0;border-radius:50%;font-size:12px}
+.swatches button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.actions .btn,.actions button{width:100%;justify-content:flex-start}
+.hint{font-size:13px;color:var(--mute);margin:14px 0 0}
+
+#drop{position:fixed;inset:12px;z-index:50;border:3px dashed var(--accent);border-radius:20px;background:color-mix(in srgb,var(--bg) 88%,transparent);display:none;place-items:center;font:600 26px Literata,serif;color:var(--accent);pointer-events:none}
+body.dragging #drop{display:grid}
+#toast{position:fixed;left:50%;bottom:calc(22px + var(--sb));transform:translate(-50%,20px);z-index:60;width:max-content;max-width:min(92vw,560px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#gt{position:absolute;left:-9999px;top:0}
+/* esconde a barra e os balões que o Google Tradutor injeta */
+.goog-te-banner-frame,iframe.skiptranslate,#goog-gt-tt,.goog-te-balloon-frame,.VIpgJd-ZVi9od-ORHb-OEVmcd,.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,.VIpgJd-yAWNEb-L7lbkb{display:none!important}
+.goog-text-highlight,.VIpgJd-yAWNEb-VIpgJd-fmcmS-sn54Q{background:none!important;box-shadow:none!important}
+
+@media(min-width:901px){#menuBtn{display:none}}
+@media(max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  aside{position:fixed;left:0;top:0;bottom:0;height:auto;z-index:40;width:min(86vw,340px);transform:translateX(-102%);transition:transform .25s;padding-top:var(--st);padding-bottom:var(--sb);border-right:0;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  body.side-open aside{transform:none}
+  #closeSide{display:inline-flex}
+  body.hide-bar .bar{transform:translateY(-101%)}
+}
+@media(max-width:600px){
+  body,.bar{background:var(--paper)}
+  #openTop{display:none}
+  main{padding:0 0 20px}
+  article{border-radius:0;box-shadow:none;max-width:none;padding:20px max(20px,env(safe-area-inset-right)) 28px max(20px,env(safe-area-inset-left))}
+  article h1{margin-bottom:1.2em}
+  #content p{line-height:1.85}
+  .pager button{flex:1}
+  #panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:85vh;border-radius:20px 20px 0 0;border-bottom:0;padding:22px 18px calc(18px + var(--sb))}
+  #empty{margin:16px;border-radius:16px}
+}
+@media(max-width:420px){.brand{display:none}.seg{margin-left:auto}.seg button{padding:0 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>
+window.gtFailed=false;
+function gtInit(){try{new google.translate.TranslateElement({pageLanguage:'zh-CN',includedLanguages:'pt',autoDisplay:false},'gt')}catch(e){window.gtFailed=true}}
+function gtFail(){window.gtFailed=true}
+</script>
+</head>
+<body>
+<header class="bar notranslate">
+  <button id="menuBtn" class="icon ghost" aria-label="Lista de capítulos" aria-controls="side"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <div class="brand"><span class="seal">阅</span><span id="where">Leitor de Capítulos</span></div>
+  <div class="seg" role="group" aria-label="Idioma do texto">
+    <button data-mode="original" aria-pressed="true">中文</button>
+    <button data-mode="pt" aria-pressed="false">PT</button>
+    <button data-mode="bi" aria-pressed="false">中+PT</button>
+  </div>
+  <label id="openTop" class="btn primary">Abrir<input type="file" class="picker" multiple></label>
+  <button id="aaBtn" class="icon ghost" aria-label="Ajustes de leitura" aria-controls="panel"><svg class="i" viewBox="0 0 24 24"><path d="M3 18 8 6l5 12M4.8 14h6.4M15 18l3-7.5 3 7.5M15.8 16h4.4"/></svg></button>
+  <div id="progress"></div>
+</header>
+
+<div class="layout">
+  <aside id="side">
+    <div class="side-head notranslate">
+      <span>Capítulos <em id="count"></em></span>
+      <label class="btn">Abrir<input type="file" class="picker" multiple></label>
+      <button id="closeSide" class="icon ghost" aria-label="Fechar lista"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <ol id="list"></ol>
+  </aside>
+  <main>
+    <section id="empty" class="notranslate">
+      <span class="seal">阅</span>
+      <h2>Abra um capítulo para começar</h2>
+      <p>Os capítulos da pasta <b>capitulos/</b> do site entram sozinhos. Você também pode abrir arquivos .md ou o .zip que o Notion exporta. Tudo fica na ordem pelo número do título (第184章, 第一百八十五章…).</p>
+      <label class="btn primary">Escolher arquivos<input type="file" class="picker" multiple></label>
+      <small>Frases cortadas por quebra de página são unidas automaticamente. Os capítulos ficam salvos só neste aparelho.</small>
+    </section>
+    <article id="reader" hidden>
+      <p id="status" class="notranslate" hidden></p>
+      <h1 id="title"></h1>
+      <div id="content"></div>
+      <nav class="pager notranslate">
+        <button id="prev">← Anterior</button>
+        <span id="pos"></span>
+        <button id="next">Próximo →</button>
+      </nav>
+    </article>
+  </main>
+</div>
+
+<div id="scrim"></div>
+<section id="panel" class="notranslate" aria-label="Ajustes de leitura">
+  <div class="row"><b>Tamanho da letra</b>
+    <div class="stepper"><button id="smaller" class="icon" aria-label="Diminuir letra">A−</button><span id="sizeVal"></span><button id="bigger" class="icon" aria-label="Aumentar letra">A+</button></div>
+  </div>
+  <div class="row"><b>Tema</b>
+    <div class="swatches">
+      <button data-theme="light" style="background:#fff;color:#1d1b18" aria-label="Claro">Aa</button>
+      <button data-theme="sepia" style="background:#f6ecd6;color:#3b2f22" aria-label="Sépia">Aa</button>
+      <button data-theme="dark" style="background:#1a1b1e;color:#e6e1d8" aria-label="Escuro">Aa</button>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="syncBtn">Atualizar da pasta de capítulos</button>
+    <label class="btn">Abrir arquivos (.md ou .zip)<input type="file" class="picker" multiple></label>
+    <button id="copyBtn">Copiar texto do capítulo</button>
+    <button id="removeBtn">Remover este capítulo</button>
+    <button id="clear" class="danger">Limpar biblioteca</button>
+  </div>
+  <p class="hint">A tradução usa o Google Tradutor e precisa de internet. Se ela não carregar, use o “Traduzir” do próprio navegador.</p>
+</section>
+
+<div id="gt"></div>
+<div id="drop" class="notranslate">Solte os arquivos aqui</div>
+<div id="toast" class="notranslate" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const root=document.documentElement;
+const KEY='leitorMd.v2';
+const mobile=()=>innerWidth<=900;
+let S={cur:0,mode:'original',size:innerWidth<600?18:20,theme:'light',pos:{}};
+let chapters=[];
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o)S=Object.assign(S,o)}catch(e){}
+const saveS=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* capítulos no IndexedDB (aguenta centenas de capítulos) */
+const db=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('leitorMd',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const run=(mode,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',mode);const r=fn(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)}));
+  return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k))}})();
+const saveChapters=()=>db.set('chapters',chapters).catch(()=>toast('Não foi possível salvar a biblioteca neste navegador — ela fica aberta até fechar a página.'));
+
+let tt;
+function toast(msg,ms=4200){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),ms)}
+
+//PARSE-START
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inline=s=>esc(s).replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*]+)\*/g,'$1<i>$2</i>');
+const END=/[。！？!?…—”’"」』）)\]】~～.：:;；]$/;
+const SEP=/^(…+|\.{3,}|-{3,}|\*{3,}|_{3,}|={3,})$/;
+function parse(raw){
+  const lines=raw.replace(/^﻿/,'').replace(/\r\n?/g,'\n').split('\n');
+  let title='',gap=false;const blocks=[];
+  for(const line of lines){
+    const t=line.trim();
+    if(!t){gap=true;continue}
+    const h=t.match(/^(#{1,6})\s+(.*)$/);
+    if(h){if(!title&&!blocks.length)title=h[2].trim();else blocks.push({t:'h',x:h[2].trim()});gap=false;continue}
+    if(SEP.test(t)){blocks.push({t:'sep',x:t});gap=false;continue}
+    const last=blocks[blocks.length-1];
+    if(gap&&last&&last.t==='p'&&!END.test(last.x)){
+      // quebra de página no meio da frase: junta com o parágrafo anterior
+      last.x+=(/[A-Za-zÀ-ÿ0-9,]$/.test(last.x)&&/^[A-Za-zÀ-ÿ0-9]/.test(t))?' '+t:t;
+    }else blocks.push({t:'p',x:t});
+    gap=false;
+  }
+  return{title,blocks};
+}
+function cn2num(s){
+  const d={零:0,〇:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},u={十:10,百:100,千:1000,万:10000};
+  let total=0,sec=0,n=0;
+  for(const c of s){if(c in d)n=d[c];else if(c in u){const v=u[c];if(v===10000){total+=(sec+n)*v;sec=0}else sec+=(n||1)*v;n=0}}
+  return total+sec+n;
+}
+function chapterNum(text){
+  const m=(text||'').match(/第\s*([0-9０-９]+|[零〇一二两三四五六七八九十百千万]+)\s*[章节節回卷]/);
+  if(!m)return null;
+  const v=m[1].replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
+  return /^\d+$/.test(v)?+v:cn2num(v);
+}
+//PARSE-END
+
+const cache=new Map();
+const parsed=c=>{if(!cache.has(c.raw))cache.set(c.raw,parse(c.raw));return cache.get(c.raw)};
+const titleOf=c=>parsed(c).title||c.name.replace(/\.(md|markdown|txt)$/i,'').replace(/\s+[0-9a-f]{32}$/i,'');
+
+/* ---------- abrir arquivos (.md, .txt ou .zip do Notion) ---------- */
+const TEXT=/\.(md|markdown|txt)$/i,ZIP=/\.zip$/i;
+let zipLib;
+function loadZipLib(){
+  return zipLib||(zipLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>res(window.JSZip);s.onerror=()=>{zipLib=null;rej(new Error('zip'))};document.head.appendChild(s)}));
+}
+async function walkZip(zip,out){
+  for(const e of Object.values(zip.files)){
+    if(e.dir)continue;
+    const base=e.name.split('/').pop();
+    if(base.startsWith('.')||e.name.includes('__MACOSX'))continue;
+    if(ZIP.test(base))await walkZip(await window.JSZip.loadAsync(await e.async('arraybuffer')),out);
+    else if(TEXT.test(base))out.push({name:base,raw:await e.async('string'),fromZip:true});
+  }
+}
+async function addFiles(fileList){
+  const files=[...fileList];if(!files.length)return;
+  toast('Lendo arquivos…',60000);
+  let items=[];
+  try{
+    for(const f of files){
+      if(ZIP.test(f.name)||/zip/.test(f.type)){const Z=await loadZipLib();await walkZip(await Z.loadAsync(f),items)}
+      else if(TEXT.test(f.name)||/^text\//.test(f.type))items.push({name:f.name,raw:await f.text()});
+    }
+  }catch(e){toast(e.message==='zip'?'Não consegui carregar o leitor de .zip (sem internet?). Descompacte e abra os .md.':'Não consegui ler um dos arquivos.',7000);return}
+  // num .zip do Notion vem também a página "mãe" (índice): se há capítulos numerados, ignora os sem número
+  const zipped=items.filter(i=>i.fromZip);
+  if(zipped.some(i=>numOf(i)!=null))items=items.filter(i=>!i.fromZip||numOf(i)!=null);
+  if(!items.length){toast('Nenhum arquivo .md ou .txt encontrado.');return}
+  const added=upsert(items);
+  const first=added.reduce((a,c)=>(c.num??1e12)<(a.num??1e12)?c:a);
+  saveChapters();closeAll();
+  go(chapters.indexOf(first));renderList();
+  toast(items.length===1?'Capítulo aberto.':items.length+' capítulos adicionados.');
+}
+
+/* o número sai do título (第184章 / 第一百八十四章); se não houver, do nome do arquivo */
+const numOf=c=>chapterNum(titleOf(c))??chapterNum(c.name);
+function upsert(items){
+  const out=[];
+  for(const it of items){
+    const c=Object.assign({added:Date.now()+Math.random()},it);delete c.fromZip;
+    c.num=numOf(c);
+    const t=titleOf(c),i=chapters.findIndex(x=>titleOf(x)===t);
+    if(i>=0)chapters[i]=c;else chapters.push(c);
+    out.push(c);
+  }
+  chapters.sort((a,b)=>(a.num??1e12)-(b.num??1e12)||a.added-b.added);
+  return out;
+}
+
+/* ---------- pasta de capítulos do site ---------- */
+const encPath=p=>p.split('/').map(encodeURIComponent).join('/');
+const SKIPNAME=/(^|\/)(readme|leia-?me)\.[a-z]+$/i;
+async function folderIndex(){
+  // 1) índice gerado pelo GitHub Actions (tools/build.py)
+  try{
+    const r=await fetch('capitulos/index.json',{cache:'no-cache'});
+    if(r.ok){const j=await r.json();if(Array.isArray(j.arquivos))return j.arquivos.map(f=>({path:f.path,v:f.v}))}
+  }catch(e){}
+  // 2) sem índice, mas no GitHub Pages: lista a pasta pela API pública do GitHub
+  if(location.hostname.endsWith('.github.io')){
+    try{
+      const owner=location.hostname.split('.')[0],seg=location.pathname.split('/').filter(Boolean)[0];
+      const repo=seg&&!seg.includes('.')?seg:location.hostname;
+      const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`);
+      if(r.ok){const j=await r.json();return j.tree.filter(t=>t.type==='blob'&&t.path.startsWith('capitulos/')&&(TEXT.test(t.path)||ZIP.test(t.path))&&!SKIPNAME.test(t.path)).map(t=>({path:t.path,v:t.sha}))}
+    }catch(e){}
+  }
+  return null;
+}
+let syncing=false;
+async function syncFolder(manual){
+  if(syncing)return;syncing=true;
+  try{
+    const list=await folderIndex();
+    if(!list){if(manual)toast('Este site não tem uma pasta de capítulos publicada.');return}
+    const base=c=>c.path.split('#')[0];
+    const have=new Map();chapters.filter(c=>c.src==='pasta').forEach(c=>have.set(base(c),c.v));
+    const listed=new Map(list.map(f=>[f.path,f.v]));
+    const todo=list.filter(f=>have.get(f.path)!==f.v);
+    const curT=chapters[S.cur]&&titleOf(chapters[S.cur]);
+    // tira da biblioteca o que saiu da pasta ou mudou (vai ser baixado de novo)
+    const before=chapters.length;
+    const removed=chapters.filter(c=>c.src==='pasta'&&!listed.has(base(c))).length;
+    chapters=chapters.filter(c=>c.src!=='pasta'||listed.get(base(c))===c.v);
+    const items=[],q=[...todo];let done=0,failed=0;
+    const worker=async()=>{
+      while(q.length){
+        const f=q.shift();
+        try{
+          if(ZIP.test(f.path)){
+            const Z=await loadZipLib(),r=await fetch(encPath(f.path));if(!r.ok)throw 0;
+            const tmp=[];await walkZip(await Z.loadAsync(await r.arrayBuffer()),tmp);
+            tmp.forEach(t=>items.push({name:t.name,raw:t.raw,path:f.path+'#'+t.name,v:f.v,src:'pasta'}));
+          }else{
+            const r=await fetch(encPath(f.path));if(!r.ok)throw 0;
+            items.push({name:f.path.split('/').pop(),raw:await r.text(),path:f.path,v:f.v,src:'pasta'});
+          }
+        }catch(e){failed++}
+        done++;if(todo.length>3)toast(`Baixando capítulos da pasta… ${done}/${todo.length}`,60000);
+      }
+    };
+    await Promise.all(Array.from({length:6},worker));
+    // página "mãe" do Notion e afins: se a pasta tem capítulos numerados, ignora os sem número
+    const folderAll=[...chapters.filter(c=>c.src==='pasta'),...items];
+    let fresh=items;
+    if(folderAll.some(c=>numOf(c)!=null)){fresh=items.filter(c=>numOf(c)!=null);chapters=chapters.filter(c=>c.src!=='pasta'||c.num!=null)}
+    const wasEmpty=before===0;
+    if(fresh.length)upsert(fresh);else chapters.sort((a,b)=>(a.num??1e12)-(b.num??1e12)||a.added-b.added);
+    const changed=fresh.length||removed>0;
+    if(changed){
+      saveChapters();
+      const i=curT?chapters.findIndex(c=>titleOf(c)===curT):-1;
+      renderList();
+      if(wasEmpty||i<0)go(0);else{S.cur=i;saveS();renderChapter()}
+    }
+    const parts=[];
+    const novos=fresh.filter(c=>!have.has(c.path.split('#')[0])).length,atual=fresh.length-novos;
+    if(novos)parts.push(novos+(novos>1?' capítulos novos':' capítulo novo'));
+    if(atual)parts.push(atual+(atual>1?' atualizados':' atualizado'));
+    if(removed>0)parts.push(removed+(removed>1?' removidos':' removido'));
+    if(failed)parts.push(failed+' com erro');
+    if(parts.length)toast('Pasta de capítulos: '+parts.join(', ')+'.');
+    else if(manual)toast('A biblioteca já está em dia com a pasta.');
+    else document.getElementById('toast').classList.remove('show');
+  }finally{syncing=false}
+}
+
+/* ---------- renderização ---------- */
+function renderList(){
+  const n=chapters.length;
+  $('#count').textContent=n?'('+n+')':'';
+  $('#list').innerHTML=n?chapters.map((c,i)=>`<li><button data-i="${i}" class="${i===S.cur?'on':''}">${esc(titleOf(c))}</button></li>`).join(''):'<li class="none notranslate">Nenhum capítulo ainda.</li>';
+  ['#clear','#removeBtn','#copyBtn'].forEach(s=>$(s).disabled=!n);
+  markList();
+}
+function markList(){
+  document.querySelectorAll('#list button').forEach(b=>b.classList.toggle('on',+b.dataset.i===S.cur));
+  $('#list button.on')?.scrollIntoView({block:'nearest'});
+}
+function renderChapter(){
+  const n=chapters.length,has=n>0;
+  $('#empty').hidden=has;$('#reader').hidden=!has;
+  if(!has){$('#where').textContent='Leitor de Capítulos';return}
+  S.cur=Math.min(Math.max(0,S.cur),n-1);
+  const c=chapters[S.cur],p=parsed(c),bi=S.mode==='bi',art=$('#reader');
+  art.classList.toggle('notranslate',S.mode==='original');
+  art.classList.toggle('zh',S.mode==='original');
+  art.classList.toggle('bi',bi);
+  const t=esc(titleOf(c));
+  $('#title').innerHTML=bi?`<span class="src notranslate">${t}</span><span>${t}</span>`:t;
+  const pair=(tag,x)=>bi?`<${tag} class="src notranslate">${x}</${tag}><${tag} class="tr">${x}</${tag}>`:`<${tag}>${x}</${tag}>`;
+  $('#content').innerHTML=p.blocks.map(b=>b.t==='sep'?`<p class="sep notranslate">${esc(b.x)}</p>`:pair(b.t==='h'?'h2':'p',inline(b.x))).join('');
+  $('#pos').textContent=(S.cur+1)+' / '+n;
+  $('#prev').disabled=S.cur===0;$('#next').disabled=S.cur===n-1;
+  $('#where').textContent=c.num!=null?'Capítulo '+c.num:(S.cur+1)+' de '+n;
+  markList();setStatus();
+}
+function go(i){
+  if(i<0||i>=chapters.length)return;
+  S.cur=i;saveS();renderChapter();
+  const r=S.pos[titleOf(chapters[i])]||0;
+  requestAnimationFrame(()=>scrollTo(0,r*(document.documentElement.scrollHeight-innerHeight)));
+  document.body.classList.remove('side-open','hide-bar');
+}
+
+/* ---------- Google Tradutor ---------- */
+const isTranslated=()=>root.classList.contains('translated-ltr')||root.classList.contains('translated-rtl');
+function setStatus(){
+  const s=$('#status');
+  s.hidden=S.mode==='original';
+  s.textContent=isTranslated()?'Traduzido automaticamente pelo Google Tradutor':(window.gtFailed?'Google Tradutor indisponível — use o “Traduzir” do navegador':'Carregando o Google Tradutor…');
+}
+new MutationObserver(setStatus).observe(root,{attributes:true,attributeFilter:['class']});
+function pickPortuguese(){
+  return new Promise(res=>{
+    let tries=0;
+    (function tick(){
+      const combo=document.querySelector('select.goog-te-combo');
+      if(combo&&[...combo.options].some(o=>o.value==='pt')){combo.value='pt';combo.dispatchEvent(new Event('change'));res(true)}
+      else if(window.gtFailed||++tries>60)res(false);
+      else setTimeout(tick,150);
+    })();
+  });
+}
+let translating=false;
+async function ensureTranslated(){
+  setStatus();
+  if(isTranslated()||translating)return;
+  translating=true;
+  let ok=await pickPortuguese();
+  if(ok){await new Promise(r=>setTimeout(r,1800));if(!isTranslated())ok=await pickPortuguese()}
+  translating=false;
+  if(!ok){window.gtFailed=true;setStatus()}
+}
+function setMode(m){
+  S.mode=m;saveS();
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  renderChapter();
+  if(m!=='original')ensureTranslated();
+}
+
+/* ---------- aparência ---------- */
+function applyLook(){
+  root.dataset.theme=S.theme;root.style.setProperty('--fs',S.size+'px');$('#sizeVal').textContent=S.size;
+  document.querySelectorAll('.swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===S.theme));
+  document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor;
+}
+$('#smaller').onclick=()=>{S.size=Math.max(14,S.size-1);applyLook();saveS()};
+$('#bigger').onclick=()=>{S.size=Math.min(32,S.size+1);applyLook();saveS()};
+document.querySelectorAll('.swatches button').forEach(b=>b.onclick=()=>{S.theme=b.dataset.theme;applyLook();saveS()});
+
+/* ---------- painéis ---------- */
+function closeAll(){document.body.classList.remove('side-open','panel-open')}
+$('#menuBtn').onclick=()=>{document.body.classList.remove('panel-open');document.body.classList.toggle('side-open')};
+$('#closeSide').onclick=closeAll;
+$('#aaBtn').onclick=()=>{document.body.classList.remove('side-open');document.body.classList.toggle('panel-open')};
+$('#scrim').onclick=closeAll;
+
+/* ---------- ações ---------- */
+document.querySelectorAll('.picker').forEach(inp=>inp.onchange=e=>{addFiles(e.target.files);e.target.value=''});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('#list').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)go(+b.dataset.i)};
+$('#syncBtn').onclick=()=>{closeAll();syncFolder(true)};
+$('#prev').onclick=()=>go(S.cur-1);
+$('#next').onclick=()=>go(S.cur+1);
+$('#removeBtn').onclick=()=>{
+  if(!chapters.length)return;
+  const c=chapters.splice(S.cur,1)[0];delete S.pos[titleOf(c)];
+  saveChapters();saveS();closeAll();renderList();go(Math.min(S.cur,chapters.length-1));if(!chapters.length)renderChapter();
+  toast('Capítulo removido.');
+};
+$('#clear').onclick=()=>{
+  if(!confirm('Remover todos os capítulos deste aparelho?'))return;
+  chapters=[];S.cur=0;S.pos={};cache.clear();saveChapters();saveS();closeAll();renderList();renderChapter();
+};
+$('#copyBtn').onclick=async()=>{
+  const text=$('#title').innerText+'\n\n'+[...document.querySelectorAll('#content > *')].map(el=>el.innerText).join('\n\n');
+  try{await navigator.clipboard.writeText(text)}catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}
+  closeAll();toast('Texto copiado.');
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeAll();
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft')go(S.cur-1);
+  if(e.key==='ArrowRight')go(S.cur+1);
+});
+/* toque no texto mostra/esconde a barra no celular */
+$('#content').addEventListener('click',()=>{if(mobile()&&!String(getSelection()))document.body.classList.toggle('hide-bar')});
+
+/* rolagem: barra de progresso, posição salva, barra que se esconde */
+let lastY=scrollY,saveT;
+addEventListener('scroll',()=>{
+  const max=document.documentElement.scrollHeight-innerHeight,y=scrollY,r=max>0?Math.min(1,y/max):0;
+  $('#progress').style.width=(r*100)+'%';
+  if(mobile()&&!document.body.classList.contains('panel-open')){
+    if(y>lastY+8&&y>140)document.body.classList.add('hide-bar');
+    else if(y<lastY-8||r>.98)document.body.classList.remove('hide-bar');
+  }
+  lastY=y;
+  clearTimeout(saveT);saveT=setTimeout(()=>{if(chapters[S.cur]){S.pos[titleOf(chapters[S.cur])]=r;saveS()}},400);
+},{passive:true});
+
+/* arrastar e soltar (computador) */
+let depth=0;
+addEventListener('dragenter',e=>{if(e.dataTransfer?.types.includes('Files')){depth++;document.body.classList.add('dragging')}});
+addEventListener('dragleave',()=>{if(--depth<=0){depth=0;document.body.classList.remove('dragging')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();depth=0;document.body.classList.remove('dragging');if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+
+applyLook();
+db.get('chapters').then(v=>{chapters=Array.isArray(v)?v:[]}).catch(()=>{}).finally(()=>{renderList();setMode(S.mode);if(chapters.length)go(S.cur);syncFolder(false)});
+}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=gtInit" async onerror="gtFail()"></script>
+</body>
+</html>
